@@ -1,0 +1,14 @@
+import { useEffect, useState } from 'react'
+import { Star } from 'lucide-react'
+import AdminPageHeading from '../components/AdminPageHeading.jsx'
+import AdminStatusBadge from '../components/AdminStatusBadge.jsx'
+import { adminRequest } from '../adminApi.js'
+
+export default function ReviewsPage() {
+  const [reviews, setReviews] = useState([]); const [status, setStatus] = useState('pending'); const [loading, setLoading] = useState(true); const [error, setError] = useState('')
+  const load = async () => { setLoading(true); setError(''); try { const data = await adminRequest(`/records/reviews${status === 'all' ? '' : `?status=${status}`}`); setReviews(data.reviews) } catch (e) { setError(e.message) } finally { setLoading(false) } }
+  useEffect(() => { load() }, [status])
+  async function update(id, nextStatus) { try { await adminRequest(`/records/reviews/${id}/status`, { method: 'PATCH', body: { status: nextStatus } }); await load() } catch (e) { setError(e.message) } }
+  async function remove(id) { if (!window.confirm('Remove this review permanently?')) return; try { await adminRequest(`/records/reviews/${id}`, { method: 'DELETE' }); await load() } catch (e) { setError(e.message) } }
+  return <><AdminPageHeading eyebrow="REVIEW MODERATION" title="Parent reviews" description="Approve, reject, or remove submitted centre reviews." /><div className="admin-card admin-panel"><div className="admin-toolbar"><select className="admin-control" value={status} onChange={(e) => setStatus(e.target.value)}><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All</option></select></div>{error && <p className="admin-feedback admin-feedback-error">{error}</p>}{loading ? <p>Loading reviews…</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>REVIEW</th><th>CENTRE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>{reviews.map((item) => <tr key={item.id}><td><b>{item.parentName} · {item.rating}/5 <Star size={12} /></b><span className="admin-table-secondary">{item.comment}</span></td><td>{item.centerName}</td><td><AdminStatusBadge status={item.status} /></td><td><div className="admin-inline-actions">{item.status !== 'approved' && <button className="admin-button admin-button-compact" onClick={() => update(item.id, 'approved')}>Approve</button>}{item.status !== 'rejected' && <button className="admin-button admin-button-outline admin-button-compact" onClick={() => update(item.id, 'rejected')}>Reject</button>}<button className="admin-button admin-button-outline admin-button-compact" onClick={() => remove(item.id)}>Remove</button></div></td></tr>)}{!reviews.length && <tr><td colSpan="4" className="admin-table-empty">No reviews found.</td></tr>}</tbody></table></div>}</div></>
+}
